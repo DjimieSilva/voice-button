@@ -13,10 +13,13 @@ for turn in range(6):                                # várias vezes: uma falha 
         out, err = p.communicate(ask, timeout=40)
     except subprocess.TimeoutExpired:
         stuck += 1
+        print("STUCK", turn, flush=True)
         if sys.platform == "darwin":                 # onde ficou parado
-            print(subprocess.run(["sample", str(p.pid), "2"], capture_output=True, text=True).stdout[:9000])
-        p.kill(); out, err = p.communicate()
-        print("STUCK", turn, out, err[-1500:], flush=True)
+            subprocess.run("ps -Ao pid,ppid,stat,%cpu,etime,command | grep 'Voice Butto[n]'; sudo -n sample " + str(p.pid) + " 2 -file /tmp/s.txt; head -c 9000 /tmp/s.txt",
+                           shell=True, timeout=60)
+        subprocess.run(["kill", "-9", str(p.pid)]) if os.name != "nt" else p.kill()
+        if stuck == 2:
+            sys.exit("stuck twice")
         continue
     print("engine", round(time.time() - t, 1), "s", p.returncode, out.decode("utf-8", "replace"), err.decode("utf-8", "replace")[-1500:], flush=True)
     assert "dentist" in json.loads(out)["text"].lower()
