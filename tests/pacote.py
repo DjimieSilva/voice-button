@@ -4,11 +4,22 @@ from pathlib import Path
 
 exe, wav, model = sys.argv[1:4]
 home = Path(tempfile.mkdtemp())
-t = time.time()
-p = subprocess.Popen([exe, "--local", model], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-out, err = p.communicate(json.dumps({"audio": base64.b64encode(Path(wav).read_bytes()).decode(), "language": None, "beam": 1}).encode() + b"\n", timeout=90)
-print("engine", round(time.time() - t, 1), "s", out.decode("utf-8", "replace"), err.decode("utf-8", "replace")[-1500:])
-assert "dentist" in json.loads(out)["text"].lower()
+ask = json.dumps({"audio": base64.b64encode(Path(wav).read_bytes()).decode(), "language": None, "beam": 1}).encode() + b"\n"
+stuck = 0
+for turn in range(6):                                # várias vezes: uma falha rara também conta
+    t = time.time()
+    p = subprocess.Popen([exe, "--local", model], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        out, err = p.communicate(ask, timeout=40)
+    except subprocess.TimeoutExpired:
+        stuck += 1
+        if sys.platform == "darwin":                 # onde ficou parado
+            print(subprocess.run(["sample", str(p.pid), "2"], capture_output=True, text=True).stdout[:9000])
+        p.kill(); out, err = p.communicate()
+        print("STUCK", turn, out, err[-1500:], flush=True)
+        continue
+    print("engine", round(time.time() - t, 1), "s", p.returncode, out.decode("utf-8", "replace"), err.decode("utf-8", "replace")[-1500:], flush=True)
+    assert "dentist" in json.loads(out)["text"].lower()
 if "--engine-only" not in sys.argv:
     p = subprocess.Popen([exe], env={**os.environ, "VOICE_BUTTON_HOME": str(home)})
     log = home / "Settings" / "log.txt"
@@ -20,4 +31,5 @@ if "--engine-only" not in sys.argv:
     ok = log.exists() and "arrancou" in log.read_text("utf-8") and p.poll() is None and (home / "Notes").is_dir()
     p.kill()
     assert ok
+assert not stuck, f"{stuck} stuck"
 print("package ok")
