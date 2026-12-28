@@ -1,9 +1,10 @@
 """A app inteira, a sério: rato e teclas verdadeiros, outra app ao lado, imagens de cada passo.
 Mexe no rato e escreve: correr só numa máquina onde ninguém esteja a trabalhar (é o que faz .github/workflows/build.yml).
 python tests/drive.py <pasta das imagens> <fala.wav>"""
-import os, subprocess, sys, tempfile, threading, time, traceback, wave
+import faulthandler, os, subprocess, sys, tempfile, threading, time, traceback, wave
 from pathlib import Path
 
+faulthandler.enable()
 if not os.environ.get("CI"):
     sys.exit("This test takes over the mouse and keyboard. Set CI=1 to run it on a spare computer.")
 OUT, WAV, HERE = Path(sys.argv[1]), sys.argv[2], Path(__file__).resolve().parent

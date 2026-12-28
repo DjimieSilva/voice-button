@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       only: {description: "windows, mac or both", default: both}
+      quick: {description: "only use the app, do not build", type: boolean, default: false}
   push:
     tags: ["v*"]
 permissions:
@@ -37,17 +38,21 @@ jobs:
         continue-on-error: true
         run: python tests/drive.py shots voice.wav
       - name: Build
+        if: ${{ !inputs.quick }}
         run: |
           python build/icone.py
           python build/licencas.py build/LICENSES.txt
           pyinstaller --noconfirm --log-level WARN build/voice-button.spec
       - name: Download the models and time them
+        if: ${{ !inputs.quick }}
         run: |
           cd app; python -c "import modelos; [print(m, modelos.install(m, lambda n: 0, print)) for m in list(modelos.LOCAL)[:3]]"; cd ..
           python tests/velocidade.py voice.wav
       - name: Test the built app
+        if: ${{ !inputs.quick }}
         run: python tests/pacote.py "dist/Voice Button/Voice Button.exe" voice.wav "$HOME/Voice Button/Models/tiny"
       - name: Installer
+        if: ${{ !inputs.quick }}
         shell: powershell
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
@@ -91,6 +96,7 @@ jobs:
         continue-on-error: true
         run: python tests/drive.py shots voice.wav
       - name: Build
+        if: ${{ !inputs.quick }}
         run: |
           python build/icone.py
           python build/licencas.py build/LICENSES.txt
@@ -98,6 +104,7 @@ jobs:
           ditto -c -k --keepParent "dist/Voice Button.app" dist/Voice-Button-Mac.zip
           ls -la dist
       - name: Test the built app
+        if: ${{ !inputs.quick }}
         run: |
           (cd app; python -c "import modelos; [print(m, modelos.install(m, lambda n: 0, print)) for m in list(modelos.LOCAL)[:3]]")
           python tests/velocidade.py voice.wav

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import objc
 import Quartz as Q
-from AppKit import (NSApp, NSApplication, NSEvent, NSRunningApplication, NSScreen, NSSound, NSWorkspace,
+from AppKit import (NSApp, NSEvent, NSRunningApplication, NSScreen, NSSound, NSWorkspace,
                     NSWorkspaceDidActivateApplicationNotification)
 from ApplicationServices import AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt
 from PIL import Image, ImageTk
@@ -32,7 +32,7 @@ def I(char):
 
 # -- arranque
 def prepare():
-    NSApplication.sharedApplication()
+    pass                                          # nada antes do Tk: é ele que tem de criar a aplicação
 
 
 def scale(root):
@@ -160,7 +160,7 @@ def foreground():
         return 0
     if app.processIdentifier() != os.getpid():
         return -app.processIdentifier()
-    key = NSApp().keyWindow()
+    key = NSApp() and NSApp().keyWindow()
     return objc.pyobjc_id(key) if key else SELF
 
 
