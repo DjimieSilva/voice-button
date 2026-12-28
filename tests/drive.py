@@ -99,6 +99,10 @@ def steps(ui):
     p, pad, text = ui.panel, ui.notes.pad, HOME.parent / "target.txt"
     at = lambda: (round(ui.cx * ui.S), round(ui.cy * ui.S))
     said = lambda: text.read_text("utf-8") if text.exists() else ""
+    if MAC:
+        old = ui.front
+        sistema.listen.see = lambda h: (print("     front", h, "last", ui.last, "own" if h in ui.own else ""), old(h))
+        ui.front = sistema.listen.see
     BOX[4] = ui.root.winfo_screenwidth()
     print("scale", ui.S, "screen", ui.sw, ui.sh, "memory", round(sistema.memory_gb()), "cores", os.cpu_count(), "recommended", modelos.recommended(), "missing", len(sistema.missing()))
     yield 1.5

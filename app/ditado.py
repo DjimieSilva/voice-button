@@ -339,7 +339,7 @@ def main():
             if down:
                 events.put(rec.enter)
             return True
-    sistema.listen(ui.root, button, ui.front, lambda e: log("erro no rato:", e))
+    sistema.listen(ui.root, button, lambda h: ui.front(h), lambda e: log("erro no rato:", e))
     log("arrancou", pastas.VERSION)
     if not modelos.ready(CFG["model"], CFG):
         sistema.ask_permissions()

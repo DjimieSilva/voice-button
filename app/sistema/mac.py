@@ -1,15 +1,16 @@
 """macOS, com o PyObjC. Mesmos nomes que windows.py.
 Escrever noutras apps e ouvir teclas pede a autorização «Acessibilidade»; o microfone pede a dele na primeira gravação.
 O que já foi testado, e onde, está no README."""
-import fcntl, os, plistlib, subprocess, threading, time
+import fcntl, io, os, plistlib, subprocess, threading, time
 from pathlib import Path
 
 import objc
 import Quartz as Q
-from AppKit import (NSApp, NSEvent, NSRunningApplication, NSScreen, NSSound, NSWorkspace,
-                    NSWorkspaceDidActivateApplicationNotification)
+from AppKit import (NSApp, NSColor, NSEvent, NSImage, NSImageView, NSRunningApplication, NSScreen, NSSound, NSWorkspace,
+                    NSWorkspaceApplicationKey, NSWorkspaceDidActivateApplicationNotification)
 from ApplicationServices import AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt
-from PIL import Image, ImageTk
+from Foundation import NSData, NSMakeRect
+from PIL import Image
 
 NAME = "mac"
 SELF = -os.getpid()                               # as outras apps são o número do processo, em negativo; as nossas janelas, o endereço
@@ -175,7 +176,11 @@ def _app(h):
 
 def activate(h):
     if app := _app(h):
-        app.activateWithOptions_(2)               # 2: mesmo que outra app esteja à frente
+        me = NSRunningApplication.currentApplication()
+        if me.isActive() and app.respondsToSelector_("activateFromApplication:options:"):
+            app.activateFromApplication_options_(me, 0)      # desde o macOS 14, quem está à frente é que cede o lugar
+        else:
+            app.activateWithOptions_(2)
 
 
 def exists(h):
@@ -218,30 +223,33 @@ def cursor():
 
 
 class Layer:
-    """Janela transparente com um desenho lá dentro. Os cliques passam onde não há desenho."""
+    """Janela transparente com um desenho lá dentro, posto pelo sistema: o Tk não pinta por cima de transparente.
+    Os cliques passam onde não há desenho."""
     def __init__(self, win, width, height, x, y):
-        import tkinter as tk
         self.win, self.size = win, (width, height)
         win.withdraw(); win.overrideredirect(True); win.attributes("-topmost", True)
         win.attributes("-transparent", True)
         win.config(bg="systemTransparent")
         win.geometry(f"{width}x{height}+{x}+{y}")
-        self.view = tk.Label(win, bg="systemTransparent", bd=0, highlightthickness=0, padx=0, pady=0)
-        self.view.place(x=0, y=0)
-        self.push(Image.new("RGBA", self.size))
         win.deiconify()
         win.update_idletasks()
-        self.hwnd = handle(win)
+        n, self.hwnd = _window(win), handle(win)
         _float(win)
-        _window(win).setHasShadow_(False)
+        n.setHasShadow_(False); n.setOpaque_(False); n.setBackgroundColor_(NSColor.clearColor())
+        self.view = NSImageView.alloc().initWithFrame_(NSMakeRect(0, 0, width, height))
+        self.view.setImageScaling_(2)                        # 2: tamanho natural, sem esticar
+        n.contentView().addSubview_(self.view)
+        self.push(Image.new("RGBA", self.size))
 
     def push(self, im):
-        self.photo = ImageTk.PhotoImage(im, master=self.win)
-        self.view.config(image=self.photo)
+        raw = io.BytesIO()
+        im.save(raw, "TIFF")
+        data = raw.getvalue()
+        self.view.setImage_(NSImage.alloc().initWithData_(NSData.dataWithBytes_length_(data, len(data))))
 
     def part(self, x, y, width, height, sx, sy):
         self.win.geometry(f"{width}x{height}+{x}+{y}")
-        self.view.place(x=-sx, y=-sy)
+        self.view.setFrameOrigin_((-sx, height + sy - self.size[1]))          # no Mac o zero é em baixo
 
     def free(self):
         self.win.destroy()
@@ -292,9 +300,13 @@ def listen(_root, on_button, on_front, failed):
     def mouse(kind, event):
         n = Q.CGEventGetIntegerValueField(event, Q.kCGMouseEventButtonNumber)      # 3 = de trás, 4 = da frente
         return n in (3, 4) and on_button(n - 2, kind == Q.kCGEventOtherMouseDown)
+
+    def front(note):
+        pid = note.userInfo()[NSWorkspaceApplicationKey].processIdentifier()
+        on_front(foreground() if pid == os.getpid() else -pid)
     listen.tap = _Tap((Q.kCGEventOtherMouseDown, Q.kCGEventOtherMouseUp), mouse, failed)
     listen.keep = NSWorkspace.sharedWorkspace().notificationCenter().addObserverForName_object_queue_usingBlock_(
-        NSWorkspaceDidActivateApplicationNotification, None, None, lambda _n: on_front(foreground()))
+        NSWorkspaceDidActivateApplicationNotification, None, None, front)
 
 
 UP = 2
