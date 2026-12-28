@@ -90,7 +90,10 @@ def can_film():
 
 # -- sons
 def beep(freq, ms):
-    winsound.Beep(freq, ms)
+    try:
+        winsound.Beep(freq, ms)
+    except RuntimeError:                                   # computador sem som
+        pass
 
 
 def ring(on):

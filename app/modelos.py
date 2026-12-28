@@ -38,9 +38,10 @@ SPEED = {}              # segundos de espera por segundo de fala, medidos neste 
 
 
 def recommended():
-    """O modelo local que este computador aguenta bem, pelos núcleos e pela memória."""
+    """O modelo local que este computador aguenta bem, pelos núcleos e pela memória.
+    Medido com 2 núcleos e 8 GB, para 6,6 s de fala: tiny 0,9 s, base 2,1 s, small 6,1 s."""
     cores, gb = os.cpu_count() or 2, sistema.memory_gb()
-    if cores <= 2 or gb < 3.5:
+    if gb < 3.5 or cores < 2:
         return "local/tiny"
     if cores <= 4 or gb < 7:
         return "local/base"

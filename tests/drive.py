@@ -64,9 +64,14 @@ else:
 
 def key(*codes):
     """Teclas como as de uma pessoa: sem a marca que a app põe nas dela."""
-    old, sistema.send.__globals__["MAGIC"] = sistema.MAGIC, 7
-    sistema.tap(*codes)
-    sistema.send.__globals__["MAGIC"] = old
+    for c, up in [(c, 0) for c in codes] + [(c, 2) for c in reversed(codes)]:
+        if MAC:
+            e = Q.CGEventCreateKeyboardEvent(None, c, not up)
+            Q.CGEventSetFlags(e, sum(sistema.FLAGS[sistema.WHICH[m]] for m in codes if m in sistema.WHICH) if c not in sistema.WHICH or not up else 0)
+            Q.CGEventPost(Q.kCGHIDEventTap, e)
+        else:
+            sistema.u.keybd_event(c, 0, up, 0)
+        time.sleep(.02)
 
 
 CODE = {n: c for c, n in sistema.NAMES.items()}
@@ -94,12 +99,17 @@ def steps(ui):
     p, pad, text = ui.panel, ui.notes.pad, HOME.parent / "target.txt"
     at = lambda: (round(ui.cx * ui.S), round(ui.cy * ui.S))
     said = lambda: text.read_text("utf-8") if text.exists() else ""
+    BOX[4] = ui.root.winfo_screenwidth()
     print("scale", ui.S, "screen", ui.sw, ui.sh, "memory", round(sistema.memory_gb()), "cores", os.cpu_count(), "recommended", modelos.recommended(), "missing", len(sistema.missing()))
     yield 1.5
     check("first time opens Welcome", bool(p.win) and p.view == "Welcome"); shot("1-welcome")
     p.download("local/tiny"); yield from until(lambda: ditado.CFG["model"], 60); yield .5
     check("downloads a model and uses it", ditado.CFG["model"] == "local/tiny"); shot("2-ready")
     p.close(); yield .4
+    if not MAC:                                       # a consola da máquina de teste não faz parte da imagem
+        tidy_desktop()
+    corner = ui.cx, ui.cy
+    ui.cx, ui.cy = 560, 440; ui.settle(); ui.place(); yield .3
     book = pad.book
     for col, line in reversed(NOTES):
         book.move([notas.save(book.folder, line).name], book.store.names.index(col))
@@ -128,7 +138,8 @@ def steps(ui):
     key(sistema.CODE["ctrl"], sistema.CODE["shift"], CODE["1"]); yield from until(lambda: "PROMPT-ONE" in said(), 4)
     check("a prompt key types the prompt", "PROMPT-ONE" in said()); ditado.CFG["prompts"] = []; p.bind_keys()
 
-    # menu e painéis
+    # menu e painéis, com o botão no canto
+    ui.cx, ui.cy = corner; ui.settle(); ui.place(); yield .3
     mouse(*at()); yield .6; ui.dock_open = True; yield .8; shot("5-menu")
     for view in ("Model", "Models", "Transcripts", "Settings"):
         p.toggle(view); yield .7; shot("6-" + view.lower()); p.close(); yield .3
@@ -160,13 +171,27 @@ def steps(ui):
     target.kill()
 
 
+def tidy_desktop():
+    from ctypes import create_unicode_buffer as text
+    s, h = sistema.u, sistema.u.GetTopWindow(None)
+    while h:
+        name = text(200); s.GetWindowTextW(h, name, 200)
+        if s.IsWindowVisible(h) and "GitHub" in name.value:
+            s.ShowWindow(h, 6)
+        h = s.GetWindow(h, 2)
+
+
+BOX = [30, 60, 730, 500, 0]
+
+
 def gif():
     """O fotograma só com a outra app e o botão, para o README."""
     if not frames:
         return
     out, last = [], None
     for t, im in frames:
-        im.thumbnail((960, 960)); small = im.tobytes()
+        k = im.width / BOX[4]
+        im = im.crop([round(v * k) for v in BOX[:4]]).resize((BOX[2] - BOX[0], BOX[3] - BOX[1]), Image.LANCZOS); small = im.tobytes()
         if small != last:
             out.append((t, im)); last = small
     times = [int(min(1500, (b[0] - a[0]) * 1000)) for a, b in zip(out, out[1:])] + [2500]
