@@ -1,0 +1,10 @@
+pillow==12.2.0
+pyperclip==1.11.0
+sounddevice==0.5.5
+soundfile==0.13.1
+faster-whisper==1.2.1
+certifi; sys_platform == "darwin"
+keyring; sys_platform == "darwin"
+pyobjc-framework-Cocoa; sys_platform == "darwin"
+pyobjc-framework-Quartz; sys_platform == "darwin"
+pyobjc-framework-ApplicationServices; sys_platform == "darwin"

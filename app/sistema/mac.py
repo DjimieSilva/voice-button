@@ -1,0 +1,368 @@
+"""macOS, com o PyObjC. Mesmos nomes que windows.py.
+Escrever noutras apps e ouvir teclas pede a autorização «Acessibilidade»; o microfone pede a dele na primeira gravação.
+O que já foi testado, e onde, está no README."""
+import ctypes, fcntl, os, plistlib, subprocess, threading, time
+from pathlib import Path
+
+import objc
+import Quartz as Q
+from AppKit import (NSApp, NSApplication, NSEvent, NSRunningApplication, NSScreen, NSSound, NSWorkspace,
+                    NSWorkspaceDidActivateApplicationNotification)
+from ApplicationServices import AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt
+from PIL import Image, ImageTk
+
+NAME = "mac"
+SELF = -os.getpid()                               # as outras apps são o número do processo, em negativo; as nossas janelas, o endereço
+
+# -- letra e ícones
+UI = ICONS = "Helvetica Neue"
+FILES = {"text": "/System/Library/Fonts/HelveticaNeue.ttc", "icons": "/System/Library/Fonts/Supplemental/Arial Unicode.ttf"}
+SIGNS = {"\uE711": "✕", "\uE8A7": "↗", "\uE8C8": "❐", "\uE823": "◷", "\uE74D": "✖", "\uE72B": "←", "\uE73A": "☑", "\uE739": "☐",
+         "\uE721": "⌕", "\uE950": "◎", "\uE81C": "≡", "\uE945": "✦", "\uE713": "✲", "\uE7F4": "▣", "\uE71A": "■", "\uE70B": "✎",
+         "\uEA8F": "♪"}
+
+
+def bold(size):
+    return UI, size, "bold"
+
+
+def I(char):
+    return SIGNS.get(char, char)
+
+
+# -- arranque
+def prepare():
+    NSApplication.sharedApplication()
+
+
+def scale(root):
+    """As letras medem-se em pontos: com esta escala ficam do tamanho das do Windows."""
+    root.tk.call("tk", "scaling", 96 / 72)
+    NSApp().setActivationPolicy_(1)               # sem ícone na Dock nem barra de menus
+    return 1.0
+
+
+def only_one(_name, folder):
+    only_one.file = open(folder / "open.lock", "w")
+    try:
+        fcntl.flock(only_one.file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+
+AGENT = Path.home() / "Library" / "LaunchAgents" / "pt.jaimesilva.voice-button.plist"
+
+
+def autostart(on=None, command=()):
+    if on:
+        AGENT.parent.mkdir(parents=True, exist_ok=True)
+        AGENT.write_bytes(plistlib.dumps({"Label": AGENT.stem, "ProgramArguments": list(command), "RunAtLoad": True}))
+    elif on is not None:
+        AGENT.unlink(missing_ok=True)
+    return AGENT.exists()
+
+
+def trusted(ask=False):
+    return bool(AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: ask}))
+
+
+def missing():
+    if trusted():
+        return []
+    page = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+    return [("Let it type for you: turn on Voice Button in System Settings, Privacy & Security, Accessibility. Then open it again.",
+             lambda: (trusted(True), subprocess.Popen(["open", page])))]
+
+
+def ask_permissions():
+    trusted(True)
+
+
+def memory_gb():
+    return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
+
+
+def open_path(path):
+    subprocess.Popen(["open", str(path)])
+
+
+HIDDEN = {}
+
+
+def can_film():
+    return False                                  # o Mac já traz: Cmd+Shift+5
+
+
+# -- sons
+def beep(freq, _ms):
+    if s := NSSound.soundNamed_("Basso" if freq < 400 else "Pop" if freq < 800 else "Tink"):
+        s.stop(); s.play()
+
+
+def ring(on):
+    s = NSSound.soundNamed_("Glass")
+    if s:
+        s.setLoops_(True)
+        s.play() if on else s.stop()
+
+
+# -- chaves: Porta-chaves
+VAULT = "Voice Button"
+
+
+def saved_key(name):
+    import keyring
+    try:
+        return keyring.get_password(VAULT, name) or ""
+    except keyring.errors.KeyringError:
+        return ""
+
+
+def save_key(name, value):
+    import keyring
+    keyring.set_password(VAULT, name, value)
+
+
+def drop_key(name):
+    import keyring
+    try:
+        keyring.delete_password(VAULT, name)
+    except keyring.errors.KeyringError:
+        pass
+
+
+def env_key(name):
+    return os.environ.get(name, "").strip()
+
+
+# -- janelas
+def _window(win):
+    """A janela do Mac por trás da janela do Tk."""
+    return objc.objc_object(c_void_p=ctypes.c_void_p(int(win.wm_frame(), 16)))
+
+
+def handle(win):
+    win.update_idletasks()
+    return int(win.wm_frame(), 16)
+
+
+def _float(win):
+    """À vista em todos os ecrãs, mesmo quando outra app está à frente."""
+    n = _window(win)
+    n.setHidesOnDeactivate_(False)
+    n.setCollectionBehavior_(1 | 16 | 256)        # todas as secretárias, quieta, por cima de apps em ecrã inteiro
+
+
+def foreground():
+    app = NSWorkspace.sharedWorkspace().frontmostApplication()
+    if not app:
+        return 0
+    if app.processIdentifier() != os.getpid():
+        return -app.processIdentifier()
+    key = NSApp().keyWindow()
+    return objc.pyobjc_id(key) if key else SELF
+
+
+def _app(h):
+    return NSRunningApplication.runningApplicationWithProcessIdentifier_(-h) if h and h < 0 else None
+
+
+def activate(h):
+    if app := _app(h):
+        app.activateWithOptions_(2)               # 2: mesmo que outra app esteja à frente
+
+
+def exists(h):
+    app = _app(h)
+    return bool(app) and not app.isTerminated()
+
+
+def behind(_own):
+    for app in NSWorkspace.sharedWorkspace().runningApplications():
+        if app.activationPolicy() == 0 and not app.isHidden() and app.processIdentifier() != os.getpid():
+            return -app.processIdentifier()
+    return 0
+
+
+def work_area(_root):
+    s = NSScreen.screens()[0]
+    v, high = s.visibleFrame(), s.frame().size.height          # no Mac o zero é em baixo
+    return v.origin.x, high - v.origin.y - v.size.height, v.origin.x + v.size.width, high - v.origin.y
+
+
+def style(_hwnd, keyboard=False):
+    if keyboard:
+        NSApp().activateIgnoringOtherApps_(True)
+
+
+def cloak(_hwnd, _on):
+    return False                                  # não há: quem chama fecha a janela e volta a construí-la
+
+
+def frame(win, line, bar=None, ink=None):
+    h = handle(win)
+    if win.overrideredirect():
+        _float(win)
+    return h
+
+
+def cursor():
+    p = NSEvent.mouseLocation()
+    return round(p.x), round(NSScreen.screens()[0].frame().size.height - p.y)
+
+
+class Layer:
+    """Janela transparente com um desenho lá dentro. Os cliques passam onde não há desenho."""
+    def __init__(self, win, width, height, x, y):
+        import tkinter as tk
+        self.win, self.size = win, (width, height)
+        win.withdraw(); win.overrideredirect(True); win.attributes("-topmost", True)
+        win.attributes("-transparent", True)
+        win.config(bg="systemTransparent")
+        win.geometry(f"{width}x{height}+{x}+{y}")
+        self.view = tk.Label(win, bg="systemTransparent", bd=0, highlightthickness=0, padx=0, pady=0)
+        self.view.place(x=0, y=0)
+        self.push(Image.new("RGBA", self.size))
+        win.deiconify()
+        win.update_idletasks()
+        self.hwnd = handle(win)
+        _float(win)
+        _window(win).setHasShadow_(False)
+
+    def push(self, im):
+        self.photo = ImageTk.PhotoImage(im, master=self.win)
+        self.view.config(image=self.photo)
+
+    def part(self, x, y, width, height, sx, sy):
+        self.win.geometry(f"{width}x{height}+{x}+{y}")
+        self.view.place(x=-sx, y=-sy)
+
+    def free(self):
+        self.win.destroy()
+
+
+# -- rato e teclas: uma escuta do sistema, noutro fio
+MAGIC = 0x766F6963
+USER = Q.kCGEventSourceUserData
+
+
+class _Tap:
+    """each(tipo, evento) devolve True para a app por baixo não receber o evento."""
+    def __init__(self, kinds, each, failed):
+        self.kinds, self.each, self.failed, self.loop = kinds, each, failed, None
+        ready = threading.Event()
+        threading.Thread(target=self.run, args=(ready,), daemon=True).start()
+        ready.wait(2)
+
+    def stop(self):
+        if self.loop:
+            Q.CFRunLoopStop(self.loop)
+
+    def run(self, ready):
+        def every(_proxy, kind, event, _info):
+            try:
+                if kind in (Q.kCGEventTapDisabledByTimeout, Q.kCGEventTapDisabledByUserInput):
+                    Q.CGEventTapEnable(tap, True)
+                elif Q.CGEventGetIntegerValueField(event, USER) != MAGIC and self.each(kind, event):
+                    return None
+            except Exception as e:
+                self.failed(e)
+            return event
+        mask = sum(1 << kind for kind in self.kinds)
+        tap = Q.CGEventTapCreate(Q.kCGSessionEventTap, Q.kCGHeadInsertEventTap, Q.kCGEventTapOptionDefault, mask, every, None)
+        if not tap:
+            self.failed("falta a autorização Acessibilidade")
+            return ready.set()
+        self.loop = Q.CFRunLoopGetCurrent()
+        source = Q.CFMachPortCreateRunLoopSource(None, tap, 0)
+        Q.CFRunLoopAddSource(self.loop, source, Q.kCFRunLoopCommonModes)
+        ready.set()
+        Q.CFRunLoopRun()
+        Q.CGEventTapEnable(tap, False)
+        Q.CFMachPortInvalidate(tap)
+
+
+def listen(_root, on_button, on_front, failed):
+    def mouse(kind, event):
+        n = Q.CGEventGetIntegerValueField(event, Q.kCGMouseEventButtonNumber)      # 3 = de trás, 4 = da frente
+        return n in (3, 4) and on_button(n - 2, kind == Q.kCGEventOtherMouseDown)
+    listen.tap = _Tap((Q.kCGEventOtherMouseDown, Q.kCGEventOtherMouseUp), mouse, failed)
+    listen.keep = NSWorkspace.sharedWorkspace().notificationCenter().addObserverForName_object_queue_usingBlock_(
+        NSWorkspaceDidActivateApplicationNotification, None, None, lambda _n: on_front(foreground()))
+
+
+UP = 2
+ENTER, V, ESC = 36, 9, 53
+MODS = {"ctrl": (59, 62), "alt": (58, 61), "shift": (56, 60), "cmd": (55, 54)}
+CODE = {name: codes[0] for name, codes in MODS.items()}
+FLAGS = {"ctrl": Q.kCGEventFlagMaskControl, "alt": Q.kCGEventFlagMaskAlternate, "shift": Q.kCGEventFlagMaskShift,
+         "cmd": Q.kCGEventFlagMaskCommand}
+WHICH = {code: name for name, codes in MODS.items() for code in codes}
+NAMES = {**dict(zip((0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6), "abcdefghijklmnopqrstuvwxyz")),
+         **dict(zip((29, 18, 19, 20, 21, 23, 22, 26, 28, 25), "0123456789")),
+         **{c: f"f{n}" for n, c in enumerate((122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111), 1)}}
+EXAMPLE = "Like Ctrl+Z Z (hold Ctrl, tap Z twice), Cmd+Shift+1 or F8"
+
+
+def send(keys):
+    now = 0
+    for code, up in keys:
+        if mod := WHICH.get(code):
+            now = now & ~FLAGS[mod] if up else now | FLAGS[mod]
+        e = Q.CGEventCreateKeyboardEvent(None, code, not up)
+        Q.CGEventSetFlags(e, now)
+        Q.CGEventSetIntegerValueField(e, USER, MAGIC)
+        Q.CGEventPost(Q.kCGHIDEventTap, e)
+        time.sleep(0.004)
+
+
+def tap(*keys):
+    send([(c, 0) for c in keys] + [(c, UP) for c in reversed(keys)])
+
+
+def quiet_mods(_mods):
+    pass
+
+
+def _others_front(limit=0.8):
+    """Um clique no botão põe-nos à frente por um instante: espera que a app onde se escreve volte."""
+    end = time.time() + limit
+    while time.time() < end:
+        app = NSWorkspace.sharedWorkspace().frontmostApplication()
+        if app and app.processIdentifier() != os.getpid():
+            return
+        time.sleep(0.02)
+
+
+def enter():
+    _others_front()
+    tap(ENTER)
+
+
+def paste_keys(then_enter=False):
+    _others_front()
+    tap(CODE["cmd"], V)
+    if then_enter:
+        time.sleep(0.15)
+        tap(ENTER)
+
+
+def _mods(flags):
+    return tuple(m for m in MODS if flags & FLAGS[m])
+
+
+def held():
+    return _mods(Q.CGEventSourceFlagsState(Q.kCGEventSourceStateCombinedSessionState))
+
+
+class KeyHook:
+    def __init__(self, each, failed):
+        def every(kind, event):
+            code, flags = Q.CGEventGetIntegerValueField(event, Q.kCGKeyboardEventKeycode), Q.CGEventGetFlags(event)
+            down = bool(flags & FLAGS.get(WHICH.get(code), 0)) if kind == Q.kCGEventFlagsChanged else kind == Q.kCGEventKeyDown
+            return each(code, down, _mods(flags))
+        self.tap = _Tap((Q.kCGEventKeyDown, Q.kCGEventKeyUp, Q.kCGEventFlagsChanged), every, failed)
+
+    def stop(self):
+        self.tap.stop()

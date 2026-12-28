@@ -1,0 +1,125 @@
+# Testa a app inteira num Windows e num Mac verdadeiros, monta-a e, com uma etiqueta v1.2.3, publica os ficheiros.
+name: build
+on:
+  workflow_dispatch:
+    inputs:
+      only: {description: "windows, mac or both", default: both}
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  windows:
+    if: ${{ inputs.only != 'mac' }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env: {PYTHONUTF8: "1"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: python -m pip install -q -r requirements.txt pyinstaller==6.22.3
+      - run: python tests/logic.py
+      - name: Make a voice sample
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Speech
+          $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
+          $s.SetOutputToWaveFile("$PWD\voice.wav", (New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000, 16, 1)))
+          $s.Speak("Remember to call the dentist tomorrow morning. Then send the first draft to the team before lunch.")
+          $s.Dispose()
+      - name: Bigger screen
+        shell: powershell
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1600 -Height 900 -Force
+      - name: Use the whole app
+        id: drive
+        continue-on-error: true
+        run: python tests/drive.py shots voice.wav
+      - name: Build
+        run: |
+          python build/icone.py
+          python build/licencas.py build/LICENSES.txt
+          pyinstaller --noconfirm --log-level WARN build/voice-button.spec
+      - name: Download the models and time them
+        run: |
+          cd app; python -c "import modelos; [print(m, modelos.install(m, lambda n: 0, print)) for m in list(modelos.LOCAL)[:3]]"; cd ..
+          python tests/velocidade.py voice.wav
+      - name: Test the built app
+        run: python tests/pacote.py "dist/Voice Button/Voice Button.exe" voice.wav "$HOME/Voice Button/Models/tiny"
+      - name: Installer
+        shell: powershell
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          $v = (Select-String -Path app\pastas.py -Pattern 'VERSION = "(.+)"').Matches[0].Groups[1].Value
+          & $iscc /Qp "/DVersion=$v" build\windows.iss
+          if ($LASTEXITCODE) { exit 1 }
+          Start-Process dist\Voice-Button-Setup.exe -ArgumentList "/VERYSILENT" -Wait
+          python tests/pacote.py "$env:LOCALAPPDATA\Programs\Voice Button\Voice Button.exe" voice.wav "$HOME\Voice Button\Models\tiny"
+          if ($LASTEXITCODE) { exit 1 }
+          Start-Process "$env:LOCALAPPDATA\Programs\Voice Button\unins000.exe" -ArgumentList "/VERYSILENT" -Wait
+          Start-Sleep 2
+          if (Test-Path "$env:LOCALAPPDATA\Programs\Voice Button\Voice Button.exe") { throw "still installed" }
+          if (!(Test-Path "$HOME\Voice Button\Models")) { throw "the person's files are gone" }
+          "installer ok"
+          Get-ChildItem dist\*.exe | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: windows, path: "dist/*.exe", compression-level: 0}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: windows-shots, path: shots}
+      - if: steps.drive.outcome == 'failure'
+        run: exit 1
+  mac:
+    if: ${{ inputs.only != 'windows' }}
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: python -m pip install -q -r requirements.txt pyinstaller==6.22.3
+      - run: python tests/logic.py --no-vault
+      - name: Make a voice sample
+        run: |
+          say -o v.aiff "Remember to call the dentist tomorrow morning. Then send the first draft to the team before lunch."
+          afconvert -f WAVE -d LEI16@16000 -c 1 v.aiff voice.wav
+      - name: Use the whole app
+        id: drive
+        continue-on-error: true
+        run: python tests/drive.py shots voice.wav
+      - name: Build
+        run: |
+          python build/icone.py
+          python build/licencas.py build/LICENSES.txt
+          pyinstaller --noconfirm --log-level WARN build/voice-button.spec
+          ditto -c -k --keepParent "dist/Voice Button.app" dist/Voice-Button-Mac.zip
+          ls -la dist
+      - name: Test the built app
+        run: |
+          (cd app; python -c "import modelos; [print(m, modelos.install(m, lambda n: 0, print)) for m in list(modelos.LOCAL)[:3]]")
+          python tests/velocidade.py voice.wav
+          python tests/pacote.py "dist/Voice Button.app/Contents/MacOS/Voice Button" voice.wav "$HOME/Voice Button/Models/tiny"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: mac, path: dist/Voice-Button-Mac.zip, compression-level: 0}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: mac-shots, path: shots}
+      - if: steps.drive.outcome == 'failure'
+        run: exit 1
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {path: files}
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          cp files/windows/*.exe files/mac/*.zip .
+          sha256sum Voice-Button-Setup.exe Voice-Button-Mac.zip > SHA256.txt
+          gh release create "$GITHUB_REF_NAME" Voice-Button-Setup.exe Voice-Button-Mac.zip SHA256.txt --title "Voice Button ${GITHUB_REF_NAME#v}" --notes-file docs/RELEASE.md
