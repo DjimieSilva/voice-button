@@ -14,7 +14,7 @@ Free, open source, and it can work with no internet at all.
 | | |
 |---|---|
 | **Windows 10 or 11** | [Download Voice-Button-Setup.exe](https://github.com/DjimieSilva/voice-button/releases/latest/download/Voice-Button-Setup.exe) and open it |
-| **Mac with Apple chip** | @@MAC_ROW@@ |
+| **Mac with Apple chip** | [Download Voice-Button-Mac.zip](https://github.com/DjimieSilva/voice-button/releases/latest/download/Voice-Button-Mac.zip), open it and move the app to Applications. **Experimental: not yet tried on a person's Mac.** Allow Microphone and Accessibility when it asks |
 
 The app is not signed (that costs money every year), so the first time your computer will warn you:
 
@@ -57,7 +57,16 @@ OpenAI, Google Gemini and your own server also work, in the menu under Model.
 
 ## What was tested
 
-@@TESTED@@
+On each release, GitHub opens the app on a clean Windows and a clean Mac and uses it with a real mouse and keyboard: choose and download a model, click, talk, see the text land in another app, use a prompt key, open and write notes, ring an alarm.
+
+| | Computer | Time to write about 6 seconds of speech |
+|---|---|---|
+| Windows | GitHub, Windows Server 2025, 2 cores, 8 GB, no graphics card | tiny 0.9 s, base 2.1 s, small 6.1 s |
+| Mac | GitHub, macOS 15, Apple chip, 5 cores, 14 GB | tiny 0.7 s, base 1.3 s, small 4.4 s |
+
+On Windows the installer and uninstaller are tested too.
+
+**Not tested yet:** a real microphone (the tests feed it a computer voice, in English), other languages, Windows 10, a person's Mac, Macs with Intel (there is no download for them), several screens, the Whisper turbo model, the online services, and screen recording. If you try one of these, [tell me how it went](https://github.com/DjimieSilva/voice-button/issues).
 
 ## Run it from the code
 

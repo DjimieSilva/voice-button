@@ -14,7 +14,7 @@ Um botão vermelho pequeno que fica no ecrã. Clicas, falas, clicas outra vez: o
 | | |
 |---|---|
 | **Windows 10 ou 11** | [Descarrega Voice-Button-Setup.exe](https://github.com/DjimieSilva/voice-button/releases/latest/download/Voice-Button-Setup.exe) e abre-o |
-| **Mac com chip Apple** | @@MAC_LINHA@@ |
+| **Mac com chip Apple** | [Descarrega Voice-Button-Mac.zip](https://github.com/DjimieSilva/voice-button/releases/latest/download/Voice-Button-Mac.zip), abre-o e passa a app para Aplicações. **Experimental: por testar no Mac de uma pessoa.** Autoriza o Microfone e a Acessibilidade quando pedir |
 
 A app não está assinada (custa dinheiro todos os anos), por isso o computador avisa da primeira vez:
 
@@ -49,7 +49,16 @@ A app pergunta como é que a tua voz passa a texto:
 
 ## O que foi testado
 
-@@TESTADO@@
+Em cada versão, o GitHub abre a app num Windows e num Mac limpos e usa-a com rato e teclado a sério: escolher e descarregar um modelo, clicar, falar, ver o texto cair noutra app, usar a tecla de um prompt, abrir e escrever notas, tocar um alarme.
+
+| | Computador | Tempo para escrever cerca de 6 segundos de fala |
+|---|---|---|
+| Windows | GitHub, Windows Server 2025, 2 núcleos, 8 GB, sem placa gráfica | tiny 0,9 s, base 2,1 s, small 6,1 s |
+| Mac | GitHub, macOS 15, chip Apple, 5 núcleos, 14 GB | tiny 0,7 s, base 1,3 s, small 4,4 s |
+
+No Windows, o instalador e o desinstalador também são testados.
+
+**Por testar:** um microfone a sério (os testes usam uma voz de computador, em inglês), fala em português, Windows 10, o Mac de uma pessoa, Macs com Intel (não há ficheiro para eles), vários ecrãs, o modelo Whisper turbo, os serviços online e a gravação de ecrã. Se experimentares, [conta como correu](https://github.com/DjimieSilva/voice-button/issues).
 
 ## Mudar a app
 

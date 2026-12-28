@@ -158,6 +158,9 @@ def _float(win):
     n = _window(win)
     n.setHidesOnDeactivate_(False)
     n.setCollectionBehavior_(1 | 16 | 256)        # todas as secretárias, quieta, por cima de apps em ecrã inteiro
+    n.setLevel_(3)                                # 3: por cima das janelas normais
+    if not hasattr(win, "floats"):                # o Tk volta a pô-la ao nível das outras quando a mostra
+        win.floats = win.bind("<Map>", lambda e: e.widget is win and win.after_idle(n.setLevel_, 3), add="+")
 
 
 def foreground():
@@ -167,7 +170,7 @@ def foreground():
     if app.processIdentifier() != os.getpid():
         return -app.processIdentifier()
     key = NSApp() and NSApp().keyWindow()
-    return objc.pyobjc_id(key) if key else SELF
+    return objc.pyobjc_id(key) if key else style.writing or SELF
 
 
 def _app(h):
@@ -201,9 +204,16 @@ def work_area(_root):
     return v.origin.x, high - v.origin.y - v.size.height, v.origin.x + v.size.width, high - v.origin.y
 
 
-def style(_hwnd, keyboard=False):
+def style(hwnd, keyboard=False):
+    """keyboard: escreve-se nesta janela, e a app fica à frente enquanto durar."""
     if keyboard:
+        style.writing = hwnd
         NSApp().activateIgnoringOtherApps_(True)
+    elif style.writing == hwnd:
+        style.writing = 0
+
+
+style.writing = 0
 
 
 def cloak(_hwnd, _on):
@@ -309,14 +319,17 @@ class _Tap:
         Q.CFMachPortInvalidate(tap)
 
 
-def listen(_root, on_button, on_front, failed):
+def listen(root, on_button, on_front, failed):
     def mouse(kind, event):
         n = Q.CGEventGetIntegerValueField(event, Q.kCGMouseEventButtonNumber)      # 3 = de trás, 4 = da frente
         return n in (3, 4) and on_button(n - 2, kind == Q.kCGEventOtherMouseDown)
 
     def front(note):
         pid = note.userInfo()[NSWorkspaceApplicationKey].processIdentifier()
-        on_front(foreground() if pid == os.getpid() else -pid)
+        if pid != os.getpid():
+            return on_front(-pid)
+        # o aviso chega antes do clique que nos trouxe à frente: só depois se sabe se é para escrever aqui
+        root.after(150, lambda: NSApp().isActive() and on_front(foreground()))
     listen.tap = _Tap((Q.kCGEventOtherMouseDown, Q.kCGEventOtherMouseUp), mouse, failed)
     listen.keep = NSWorkspace.sharedWorkspace().notificationCenter().addObserverForName_object_queue_usingBlock_(
         NSWorkspaceDidActivateApplicationNotification, None, None, front)
