@@ -1,7 +1,7 @@
 """macOS, com o PyObjC. Mesmos nomes que windows.py.
 Escrever noutras apps e ouvir teclas pede a autorização «Acessibilidade»; o microfone pede a dele na primeira gravação.
 O que já foi testado, e onde, está no README."""
-import ctypes, fcntl, os, plistlib, subprocess, threading, time
+import fcntl, os, plistlib, subprocess, threading, time
 from pathlib import Path
 
 import objc
@@ -138,13 +138,18 @@ def env_key(name):
 
 # -- janelas
 def _window(win):
-    """A janela do Mac por trás da janela do Tk."""
-    return objc.objc_object(c_void_p=ctypes.c_void_p(int(win.wm_frame(), 16)))
+    """A janela do Mac por trás da janela do Tk: encontra-se por um título só dela, que logo a seguir volta ao que era."""
+    if not hasattr(win, "mac"):
+        old, mark = win.title(), f"voice-button-{id(win)}"
+        win.title(mark)
+        win.update_idletasks()
+        win.mac = next(n for n in NSApp().windows() if n.title() == mark)
+        win.title(old)
+    return win.mac
 
 
 def handle(win):
-    win.update_idletasks()
-    return int(win.wm_frame(), 16)
+    return objc.pyobjc_id(_window(win))
 
 
 def _float(win):
