@@ -13,8 +13,10 @@ Os modelos, na internet ou neste computador, estão em modelos.py. O bloco de no
 Tudo o que é gravado fica em Recordings, por dia: a voz em Audio (.flac, com o texto em .md e .txt) e o ecrã em Screen (.mp4, ecra.py).
 O que muda de sistema para sistema está em sistema/.
 """
-import sys
+import multiprocessing, sys
 
+if __name__ == "__main__":
+    multiprocessing.freeze_support()          # sem isto, no Mac, a app montada abria uma segunda cópia de si própria
 if __name__ == "__main__" and sys.argv[1:2] == ["--local"]:      # somos o processo do modelo local: nada do resto é preciso
     import local
     local.run(sys.argv[2])
