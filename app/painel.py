@@ -97,7 +97,7 @@ class Panel:
     def open(self):
         b = self.pill
         w = self.win = tk.Toplevel(b.root, bg=BG)
-        w.withdraw(); w.overrideredirect(True); w.attributes("-topmost", True); w.attributes("-alpha", 0.01)
+        w.withdraw(); sistema.bare(w); w.attributes("-topmost", True); w.attributes("-alpha", 0.01)
         self.side = 1 if b.cx > b.sw / 2 else -1            # de que lado estão os ícones
         self.body = tk.Frame(w, bg=BG)
         self.body.pack(fill="both", expand=True)

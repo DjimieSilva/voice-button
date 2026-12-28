@@ -53,7 +53,7 @@ class Pad(Host):
     def build(self, wide, high):
         px, b = self.px, self.b
         w = self.kept = tk.Toplevel(b.root, bg=PAPER)
-        w.withdraw(); w.overrideredirect(True); w.attributes("-topmost", True); w.attributes("-alpha", 0.01)
+        w.withdraw(); sistema.bare(w); w.attributes("-topmost", True); w.attributes("-alpha", 0.01)
         self.size = px(self.W), min(px(self.H), high - px(notas.TOP + 56))
         self.x, self.y = wide - px(notas.TAB) - self.size[0], px(notas.TOP)
         w.geometry(f"{self.size[0]}x{self.size[1]}+{self.x}+{self.y}")

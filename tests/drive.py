@@ -158,6 +158,7 @@ def steps(ui):
         for c in "milk":
             key(CODE[c]); yield .05
         yield .2; shot("8-writing"); key(sistema.ENTER); yield .6
+        print("     keyboard", sistema.foreground(), "notes", pad.hwnd, "line", repr(pad.line.get()))
         check("typing a note saves it", len(book.names()) == n + 1 and any("milk" in x for x in book.names()))
         c = pad.lanes.cards[0][0]; cv = pad.lanes.cols[0][2]
         mouse(cv.winfo_rootx() + 30, cv.winfo_rooty() + c[0] + 12, click=True); yield .7

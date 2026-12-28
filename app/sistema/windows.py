@@ -211,6 +211,11 @@ def _color(c):
     return int(c[5:7] + c[3:5] + c[1:3], 16)               # o Windows quer azul, verde, vermelho
 
 
+def bare(win):
+    """Sem moldura, mas onde se pode escrever."""
+    win.overrideredirect(True)
+
+
 def frame(win, line, bar=None, ink=None):
     """Cantos redondos e contorno (Windows 11); bar e ink: cores da barra do título. Devolve a janela."""
     h = handle(win)

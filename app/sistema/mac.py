@@ -220,9 +220,15 @@ def cloak(_hwnd, _on):
     return False                                  # não há: quem chama fecha a janela e volta a construí-la
 
 
+def bare(win):
+    """Sem moldura, mas onde se pode escrever: com overrideredirect o macOS nunca lhe dá o teclado."""
+    win.tk.call("::tk::unsupported::MacWindowStyle", "style", win._w, "plain", "none")
+    win.bare = True
+
+
 def frame(win, line, bar=None, ink=None):
     h = handle(win)
-    if win.overrideredirect():
+    if hasattr(win, "bare") or win.overrideredirect():
         _float(win)
     return h
 
