@@ -41,6 +41,8 @@ OpenAI, Google Gemini and your own server also work, in the menu under Model.
 | Notes | Point at the yellow sticker. Type, or click Speak. Drag notes between Ideas, To do and Quick notes |
 | Reminders | Point at a note and click the clock |
 | All your notes | Click Board |
+| Windows: two apps | Voice Button and Notes each have an icon next to the clock (click the small arrow). Click it for its menu: settings, close, and **Always on** |
+| Always on | Off until you turn it on. The app opens with the computer and comes back within seconds if it stops. Close still closes it, until the next start |
 | Prompts | Texts you use a lot. Click one to type it, or give it a key |
 | Mouse side buttons | In Settings: one to talk, one for Enter |
 
@@ -66,7 +68,7 @@ On each release, GitHub opens the app on a clean Windows and a clean Mac and use
 
 On Windows the installer and uninstaller are tested too.
 
-**Not tested yet:** a real microphone (the tests feed it a computer voice, in English), other languages, Windows 10, a person's Mac, Macs with Intel (there is no download for them), several screens, the Whisper turbo model, the online services, and screen recording. If you try one of these, [tell me how it went](https://github.com/DjimieSilva/voice-button/issues).
+**Not tested yet:** a real microphone (the tests feed it a computer voice, in English), other languages, Windows 10, a person's Mac, the Always on start after a real restart, Macs with Intel (there is no download for them), several screens, the Whisper turbo model, the online services, and screen recording. If you try one of these, [tell me how it went](https://github.com/DjimieSilva/voice-button/issues).
 
 ## Run it from the code
 
@@ -81,7 +83,8 @@ It is plain Python, made to be changed. Open the folder in an AI coding tool and
 | `modelos.py`, `local.py` | Models and services; the local model in its own process |
 | `botao.py`, `painel.py` | The button and its panels |
 | `notas.py`, `folha.py`, `quadro.py`, `colunas.py`, `avisos.py`, `arrumar.py` | Notes, board, reminders, tidying |
-| `bloco.py` | Connects the notes. Delete it and you have only the voice button |
+| `notepad.py`, `bloco.py` | The notes as an app of their own on Windows; on the Mac they live inside the button |
+| `bandeja.py`, `sempre.py` | Windows only: the icons next to the clock, and Always on |
 
 Tests are in `tests/`, and [build.yml](.github/workflows/build.yml) shows exactly how the downloads are made.
 

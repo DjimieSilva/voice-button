@@ -37,6 +37,8 @@ A app pergunta como é que a tua voz passa a texto:
 | Notas | Passa por cima do autocolante amarelo. Escreve, ou clica em Speak |
 | Lembretes | Passa por cima de uma nota e clica no relógio |
 | Todas as notas | Clica em Board |
+| Windows: duas apps | A voz e as notas têm cada uma o seu ícone ao lado do relógio (na setinha). Clica para o menu: definições, fechar e **Always on** |
+| Always on | Desligado até o ligares. A app abre com o computador e volta em segundos se parar. Close fecha-a na mesma, até ao próximo arranque |
 | Língua | Settings, «Language you speak». Em Auto, descobre sozinha |
 
 ## Os teus dados
@@ -58,7 +60,7 @@ Em cada versão, o GitHub abre a app num Windows e num Mac limpos e usa-a com ra
 
 No Windows, o instalador e o desinstalador também são testados.
 
-**Por testar:** um microfone a sério (os testes usam uma voz de computador, em inglês), fala em português, Windows 10, o Mac de uma pessoa, Macs com Intel (não há ficheiro para eles), vários ecrãs, o modelo Whisper turbo, os serviços online e a gravação de ecrã. Se experimentares, [conta como correu](https://github.com/DjimieSilva/voice-button/issues).
+**Por testar:** um microfone a sério (os testes usam uma voz de computador, em inglês), fala em português, Windows 10, o Mac de uma pessoa, o Always on depois de reiniciar um computador a sério, Macs com Intel (não há ficheiro para eles), vários ecrãs, o modelo Whisper turbo, os serviços online e a gravação de ecrã. Se experimentares, [conta como correu](https://github.com/DjimieSilva/voice-button/issues).
 
 ## Mudar a app
 

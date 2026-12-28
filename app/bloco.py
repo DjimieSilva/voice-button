@@ -1,4 +1,4 @@
-"""Liga o bloco de notas (autocolante amarelo, folha e quadro) ao botão. Sem este ficheiro, o botão funciona sozinho."""
+"""Monta o bloco de notas (autocolante amarelo, folha e quadro). No Windows quem o abre é notepad.py; no Mac vive dentro do botão."""
 from pathlib import Path
 
 import agenda, arrumar, avisos, folha, modelos, notas, pastas
@@ -12,9 +12,10 @@ NAMES = """# People and places you talk about, one per line. Used by the "Everyo
 """
 
 
-def connect(app, ui, rec, run):
-    cfg, log = app.CFG, app.log
-    folder = Path(cfg["notes"]).expanduser() if cfg["notes"] else pastas.HOME / "Notes"
+def connect(config, log, ui):
+    """config(): as definições de agora. Devolve o autocolante e uma função que dá o quadro (ou None, se ainda não foi aberto)."""
+    cfg = config()
+    folder = Path(cfg["notes"]).expanduser() if cfg.get("notes") else pastas.HOME / "Notes"
     folder.mkdir(parents=True, exist_ok=True)
     people = pastas.HOME / "Names.txt"
     if not people.exists():
@@ -22,7 +23,7 @@ def connect(app, ui, rec, run):
     store = notas.Columns(pastas.SETTINGS / "columns.json", cfg.get("note_columns", COLUMNS))
     book, desk = notas.Book(folder, store), {}
     inbox = arrumar.Inbox(book, people, lambda: modelos.key("groq"), ui.call, log)
-    inbox.on = lambda: cfg["tidy"]
+    inbox.on = lambda: config().get("tidy", False)
     arrived = []                                     # notas faladas, acabadas de guardar
     ui.take_note = lambda text: arrived.append(notas.save(folder, text))
 
@@ -35,10 +36,8 @@ def connect(app, ui, rec, run):
     bell = avisos.Bell(ui, book, lambda path: pad.show_note(path))
     alarms = book.alarms = avisos.Alarms(pastas.SETTINGS / "alarms.json", ui.root, bell.ring)
     days = agenda.Agenda(alarms)
-    pad = folha.Pad(ui, book, inbox, lambda: run(lambda: rec.toggle(to_note=True)), board, cfg.get("note_cards", CARDS), days)
+    pad = folha.Pad(ui, book, inbox, ui.talk, board, cfg.get("note_cards", CARDS), days)
     n = ui.notes = notas.Sticker(ui, pad)
-    ui.avoid = (n.x / ui.S, n.y / ui.S, notas.TAB)   # o botão não fica por cima do autocolante
-    ui.settle(); ui.place()
 
     def show(job):
         for w in (pad, *desk.values()):
@@ -53,8 +52,9 @@ def connect(app, ui, rec, run):
     inbox.editing = lambda path: any(w.win and w.page.path == path for w in (pad, *desk.values()))
 
     def state():
-        n.set_recording(bool(rec.stream and rec.to_note))
+        n.set_recording(ui.recording())
         while arrived:
             inbox.sent(arrived.pop(0))
         inbox.drain()
     ui.on_state = state
+    return n, lambda: desk.get("board")

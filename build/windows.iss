@@ -26,14 +26,24 @@ Source: "..\dist\Voice Button\*"; DestDir: "{app}"; Flags: recursesubdirs ignore
 
 [Icons]
 Name: "{autoprograms}\Voice Button"; Filename: "{app}\Voice Button.exe"
+Name: "{autoprograms}\Voice Button Notes"; Filename: "{app}\Notes.exe"
 
 [Registry]
-; se a pessoa ligou «abrir com o computador», desinstalar tira-o
+; se a pessoa ligou «Always on», desinstalar tira-o
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "Voice Button"; ValueType: none; Flags: uninsdeletevalue dontcreatekey
 
 [Run]
 Filename: "{app}\Voice Button.exe"; Description: "Open Voice Button"; Flags: nowait postinstall skipifsilent
 
+[Code]
+{ Atualizar com as apps abertas: fecham-se todas de uma vez, para nenhuma voltar a abrir outra a meio. }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var Code: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im "Voice Button.exe" /im Notes.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := '';
+end;
+
 [UninstallRun]
-Filename: "{sys}\taskkill.exe"; Parameters: "/f /im ""Voice Button.exe"""; Flags: runhidden; RunOnceId: "stop"
+Filename: "{sys}\taskkill.exe"; Parameters: "/f /im ""Voice Button.exe"" /im Notes.exe"; Flags: runhidden; RunOnceId: "stop"
 ; As notas e gravações ficam em C:\Users\<nome>\Voice Button. O instalador nunca lhes mexe.

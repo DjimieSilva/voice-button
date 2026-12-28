@@ -584,10 +584,10 @@ class Panel:
         px, cfg = self.px, self.app.CFG
         self.header("Settings")
         box = self.scroller()
-        on_start = sistema.autostart()
+        on_start = self.app.always()
         for title, name, options in (("Language you speak", "language", LANGS), ("Mouse side button to talk", "talk_button", SIDES),
                                      ("How it talks", "talk_mode", MODES), ("Mouse side button for Enter", "send_button", SIDES),
-                                     ("When I talk, the bar opens", "opens", OPENS), ("Open when the computer starts", "autostart", SWITCH),
+                                     ("When I talk, the bar opens", "opens", OPENS), (self.app.ALWAYS, "autostart", SWITCH),
                                      ("Tidy new notes with AI (sends them to Groq)", "tidy", SWITCH)):
             self.label(box, title, 9, DIM).pack(fill="x", padx=px(4), pady=(px(6), px(3)))
             row = tk.Frame(box, bg=BG)
@@ -614,7 +614,7 @@ class Panel:
     def choose(self, name, value):
         """Os dois botões do rato nunca ficam no mesmo: trocam."""
         if name == "autostart":
-            sistema.autostart(value, pastas.command())
+            self.app.always(value)
             return self.fill()
         cfg, other = self.app.CFG, {"talk_button": "send_button", "send_button": "talk_button"}.get(name)
         if other and value and cfg[other] == value:

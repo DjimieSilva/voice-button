@@ -175,7 +175,7 @@ class Bell:
         if self.timer:
             self.b.root.after_cancel(self.timer)
             self.timer = None
-        on = bool(self.cards) and time.time() < self.until and getattr(self.b, "state", "") != "rec"
+        on = bool(self.cards) and time.time() < self.until and not self.b.talking()
         if on != self.playing:
             self.playing = on
             sistema.ring(on)

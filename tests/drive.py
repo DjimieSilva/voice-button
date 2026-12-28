@@ -11,6 +11,7 @@ OUT, WAV, HERE = Path(sys.argv[1]), sys.argv[2], Path(__file__).resolve().parent
 OUT.mkdir(parents=True, exist_ok=True)
 HOME = Path(tempfile.mkdtemp()) / "Voice Button"; HOME.mkdir()
 os.environ["VOICE_BUTTON_HOME"] = str(HOME)
+os.environ["VOICE_BUTTON_TOGETHER"] = "1"                    # voz e notas num só processo, para as podermos ver por dentro; à parte: tests/apart.py
 os.environ.pop("GROQ_API_KEY", None)
 sys.path.insert(0, str(HERE.parent / "app"))
 MAC = sys.platform == "darwin"

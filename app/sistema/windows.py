@@ -296,7 +296,7 @@ class _Mouse(ctypes.Structure):
 
 
 def listen(_root, on_button, on_front, failed):
-    """on_button(botão, carregado) devolve True para a app por baixo não receber o clique; on_front(janela) quando se muda de janela."""
+    """on_button(botão, carregado) devolve True para a app por baixo não receber o clique (None: não interessa o rato); on_front(janela) quando se muda de janela."""
     def mouse(code, msg, data):
         if code == 0 and (msg == XDOWN or msg == XUP):
             try:
@@ -314,7 +314,7 @@ def listen(_root, on_button, on_front, failed):
 
     def run():
         listen.keep = HOOK(mouse), FRONT(front)            # têm de continuar vivos
-        a = u.SetWindowsHookExW(14, listen.keep[0], k.GetModuleHandleW(None), 0)
+        a = u.SetWindowsHookExW(14, listen.keep[0], k.GetModuleHandleW(None), 0) if on_button else True
         b = u.SetWinEventHook(3, 3, None, listen.keep[1], 0, 0, 0)
         if not a or not b:
             failed("o Windows recusou a ligação ao rato ou às janelas")

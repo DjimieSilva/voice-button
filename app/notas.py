@@ -213,6 +213,7 @@ class Sticker:
         self.px = lambda n: round(n * button.S)
         self.since = self.away = 0
         self.recording = self.running = False
+        self.shown = True
         win = tk.Toplevel(button.root)
         self.x, self.y = win.winfo_screenwidth() - self.px(TAB), self.px(TOP)       # abaixo do X das janelas
         self.tab = sistema.Layer(win, self.px(TAB), self.px(TAB), self.x, self.y)
@@ -220,6 +221,11 @@ class Sticker:
         win.bind("<Enter>", lambda e: self.wake())
         win.bind("<ButtonRelease-1>", lambda e: self.pad.tab_clicked())
         self.draw()
+
+    def show(self, on):
+        """O autocolante pode esconder-se: as notas continuam no ícone ao lado do relógio."""
+        self.tab.win.deiconify() if on else self.tab.win.withdraw()
+        self.shown = on
 
     def wake(self):
         if not self.running:
@@ -253,7 +259,7 @@ class Sticker:
     def step(self):
         now, (cx, cy) = time.time(), sistema.cursor()
         n = self.px(TAB)
-        over = (self.x <= cx <= self.x + n and self.y <= cy <= self.y + n) or self.pad.covers(cx, cy)
+        over = (self.shown and self.x <= cx <= self.x + n and self.y <= cy <= self.y + n) or self.pad.covers(cx, cy)
         self.since = (self.since or now) if over else 0
         if over or self.pad.busy():
             self.away = now

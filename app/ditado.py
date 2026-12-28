@@ -9,7 +9,8 @@ Botão vermelho no ecrã: clique = grava; outro clique = para e escreve onde cli
 Arrastar muda-o de sítio; botão direito abre a pasta das gravações.
 Passar por cima mostra a seta: parado, abre a linha de ícones (botao.py) e o painel (painel.py);
 a gravar, muda o lado para onde a barra da voz abre.
-Os modelos, na internet ou neste computador, estão em modelos.py. O bloco de notas é opcional (bloco.py).
+Os modelos, na internet ou neste computador, estão em modelos.py. As notas são outra app no Windows (notepad.py); no Mac vivem dentro desta (bloco.py).
+No Windows, o ícone ao lado do relógio é bandeja.py e voltar a abrir sozinha é sempre.py.
 Tudo o que é gravado fica em Recordings, por dia: a voz em Audio (.flac, com o texto em .md e .txt) e o ecrã em Screen (.mp4, ecra.py).
 O que muda de sistema para sistema está em sistema/.
 """
@@ -21,15 +22,28 @@ if __name__ == "__main__" and sys.argv[1:2] == ["--local"]:      # somos o proce
     import local
     local.run(sys.argv[2])
     sys.exit()
+if __name__ == "__main__" and sys.platform == "win32":           # as outras duas partes, no Windows
+    if "--guard" in sys.argv:
+        import sempre
+        sempre.main()
+        sys.exit()
+    if "--notes" in sys.argv or sys.executable.lower().endswith("notes.exe"):
+        import notepad
+        notepad.main()
+        sys.exit()
 
-import array, importlib.util, io, json, queue, re, threading, time, zlib
+import array, io, json, os, queue, re, threading, time, zlib
 
 import pyperclip
 import soundfile as sf
-import sounddevice as sd
 
 import botao, modelos, painel, pastas, sistema, teclas
 from sistema import I
+
+SPLIT = sistema.NAME == "windows" and not os.environ.get("VOICE_BUTTON_TOGETHER")        # a voz e as notas são duas apps, cada uma com o seu ícone ao lado do relógio
+if SPLIT:
+    import bandeja, sempre
+ALWAYS = "Always on: opens with the computer, comes back if it stops" if SPLIT else "Open when the computer starts"
 
 RATE = 16000
 FILE, LOG, POS = pastas.SETTINGS / "settings.json", pastas.SETTINGS / "log.txt", pastas.SETTINGS / "position.json"
@@ -154,6 +168,7 @@ class Recorder:
         modelos.warm(CFG)
         self.chunks, self.to_note = [], to_note
         try:
+            sound()
             self.stream = sd.RawInputStream(samplerate=RATE, channels=1, dtype="int16", callback=self.heard)
             self.stream.start()
         except Exception as e:
@@ -271,6 +286,21 @@ class Recorder:
             sistema.enter()
 
 
+def sound():
+    """Meio segundo a carregar: faz-se logo a seguir a aparecer o botão, e não antes."""
+    global sd
+    import sounddevice as sd
+
+
+def always(on=None):
+    """Sem argumentos: diz se está ligado."""
+    if not SPLIT:
+        return sistema.autostart(on, pastas.command())
+    if on is not None and on != WATCH.always():
+        WATCH.flip()
+    return WATCH.always()
+
+
 def open_recordings():
     for p in (RECS, SCREEN):
         p.mkdir(parents=True, exist_ok=True)
@@ -282,8 +312,18 @@ def save(name, value):
     pastas.write(FILE, json.dumps(CFG, indent=2, ensure_ascii=False))
 
 
+def for_notes(text):
+    """Uma nota falada fica em disco até a app das notas a recolher, esteja ela aberta ou não."""
+    box = pastas.SETTINGS / "for-notes"
+    box.mkdir(exist_ok=True)
+    tmp = box / f"{time.time_ns()}.tmp"
+    tmp.write_text(text, encoding="utf-8", newline="\n")
+    tmp.replace(tmp.with_suffix(".txt"))
+    bandeja.say("notes", bandeja.NOTE)
+
+
 def connect(ui, rec, run):
-    """Liga o botão, a linha de ícones, o painel e, se existir, o bloco de notas."""
+    """Liga o botão, a linha de ícones, o painel e, se for tudo uma só app, o bloco de notas."""
     p = ui.panel = painel.Panel(sys.modules[__name__], ui, rec, run)
     p.hotkeys = teclas.Keys(run, log)
     p.bind_keys()
@@ -307,15 +347,74 @@ def connect(ui, rec, run):
         screen = ui.screen = ecra.Screen(SCREEN, filming, log)
         film = lambda: threading.Thread(target=screen.toggle, daemon=True).start()     # à parte: nunca faz a voz esperar
         ui.icons.append((I("\uE7F4"), "Record screen", film))
+    ui.take_note = for_notes if SPLIT else None
+    import notas
+    ui.avoid = (ui.root.winfo_screenwidth() / ui.S - notas.TAB, notas.TOP, notas.TAB)     # o botão não fica por cima do autocolante
     ui.start()
-    if importlib.util.find_spec("bloco"):
+    if not SPLIT:
         import bloco
-        bloco.connect(sys.modules[__name__], ui, rec, run)
+        ui.talk = lambda: run(lambda: rec.toggle(to_note=True))
+        ui.recording, ui.talking = (lambda: bool(rec.stream and rec.to_note)), (lambda: bool(rec.stream))
+        bloco.connect(lambda: CFG, log, ui)
+
+
+def tray(ui, rec, run, watch):
+    """O ícone ao lado do relógio, e o que a app das notas precisa de saber."""
+    jobs, told = queue.SimpleQueue(), [None]
+
+    def state():
+        now = (2 if rec.to_note else 1) if rec.stream else 0
+        if now != told[0]:
+            told[0] = now
+            bandeja.say("notes", bandeja.STATE, now)
+        while not jobs.empty():
+            jobs.get()()
+    ui.on_state = state
+
+    def do(job):
+        jobs.put(job)
+        ui.call()
+
+    def heard(what, _value):
+        if what == bandeja.TALK:
+            run(lambda: rec.toggle(to_note=True))
+        elif what == bandeja.HELLO:
+            told[0] = None
+            ui.call()
+
+    def leave():
+        """O que se estava a dizer ainda é escrito, e só depois fecha."""
+        watch.closing()
+        rec.stream and rec.stop()
+        end = time.time() + 20
+        while rec.writing and time.time() < end:
+            time.sleep(0.1)
+        screen = getattr(ui, "screen", None)
+        screen and screen.proc and screen.toggle()
+        icon.close()
+        do(ui.root.destroy)
+
+    def menu():
+        other = [] if sempre.running("notes") or "notes" not in sempre.APPS else [("Open Notes", False, lambda: sempre.launch("notes"))]
+        return [("Transcripts", False, lambda: ui.panel.reveal("Transcripts")), ("Prompts", False, lambda: ui.panel.reveal("Prompts")), *other, None,
+                ("Settings", False, lambda: ui.panel.reveal("Settings")), ("Always on", watch.always(), watch.flip), None,
+                ("Close", False, lambda: threading.Thread(target=leave, daemon=True).start())]
+
+    def chosen(act):
+        def go():
+            ui.last = sistema.behind(ui.own)                    # o menu ficou com o teclado: volta para a janela onde ele estava
+            if ui.last:
+                sistema.activate(ui.last)
+            act and act()
+        do(go)
+    icon = bandeja.Tray("voice", sempre.NAMES["voice"], menu, chosen, heard, lambda e: log("erro no ícone:", repr(e)))
+    ui.call()
+    return icon
 
 
 def main():
     pastas.SETTINGS.mkdir(parents=True, exist_ok=True)
-    if not sistema.only_one(f"voice-button-{zlib.crc32(str(pastas.HOME).encode())}", pastas.SETTINGS):
+    if not (sempre.only_one("voice") if SPLIT else sistema.only_one(f"voice-button-{zlib.crc32(str(pastas.HOME).encode())}", pastas.SETTINGS)):
         return
     sistema.prepare()
     trim_log()
@@ -331,6 +430,14 @@ def main():
                 log("erro:", e)
     threading.Thread(target=worker, daemon=True).start()
     connect(ui, rec, events.put)
+    ours = set()
+    if SPLIT:
+        global WATCH
+        WATCH = sempre.Watch("voice", log)
+        ours.add(tray(ui, rec, events.put, WATCH).hwnd)
+        if not (pastas.SETTINGS / "on-notes.json").exists():      # a primeira vez abre as duas
+            sempre.launch("notes")
+    events.put(sound)
 
     def button(b, down):
         """True: o clique é nosso e não chega à app por baixo."""
@@ -341,7 +448,7 @@ def main():
             if down:
                 events.put(rec.enter)
             return True
-    sistema.listen(ui.root, button, lambda h: ui.front(h), lambda e: log("erro no rato:", e))
+    sistema.listen(ui.root, button, lambda h: h in ours or ui.front(h), lambda e: log("erro no rato:", e))
     log("arrancou", pastas.VERSION)
     if not modelos.ready(CFG["model"], CFG):
         sistema.ask_permissions()

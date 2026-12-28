@@ -32,6 +32,11 @@ if "--engine-only" not in sys.argv:
     time.sleep(3)
     print("app log:", log.read_text("utf-8") if log.exists() else "none", "running:", p.poll() is None)
     ok = log.exists() and "arrancou" in log.read_text("utf-8") and p.poll() is None and (home / "Notes").is_dir()
+    if os.name == "nt":                              # no Windows as notas são outro programa
+        seen = subprocess.run(["tasklist", "/fi", "imagename eq Notes.exe"], capture_output=True, text=True).stdout
+        print("notes app:", "Notes.exe" in seen)
+        ok = ok and "Notes.exe" in seen
+        subprocess.run(["taskkill", "/f", "/im", "Notes.exe"], capture_output=True)
     p.kill()
     assert ok
 assert not stuck, f"{stuck} stuck"
