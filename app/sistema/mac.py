@@ -328,8 +328,16 @@ def listen(root, on_button, on_front, failed):
         pid = note.userInfo()[NSWorkspaceApplicationKey].processIdentifier()
         if pid != os.getpid():
             on_front(-pid)
-        else:        # o aviso chega antes do clique que nos trouxe à frente: só depois se sabe se é para escrever aqui
-            root.after(150, lambda: NSApp().isActive() and on_front(foreground()))
+        listen.ours = time.time() if pid == os.getpid() else 0      # aqui dentro não se pode chamar o Tk
+
+    def later():
+        """O aviso chega antes do clique que nos trouxe à frente: só depois se sabe se é para escrever aqui."""
+        if listen.ours and time.time() - listen.ours > 0.1:
+            listen.ours = 0
+            on_front(foreground())
+        root.after(50, later)
+    listen.ours = 0
+    later()
     listen.tap = _Tap((Q.kCGEventOtherMouseDown, Q.kCGEventOtherMouseUp), mouse, failed)
     listen.keep = NSWorkspace.sharedWorkspace().notificationCenter().addObserverForName_object_queue_usingBlock_(
         NSWorkspaceDidActivateApplicationNotification, None, None, front)
