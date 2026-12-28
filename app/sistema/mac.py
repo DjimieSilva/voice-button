@@ -240,6 +240,19 @@ class Layer:
         self.view.setImageScaling_(2)                        # 2: tamanho natural, sem esticar
         n.contentView().addSubview_(self.view)
         self.push(Image.new("RGBA", self.size))
+        self.inside = False
+        self.look()
+
+    def look(self):
+        """O macOS não diz a uma app parada que o rato lhe passou por cima: vê-se aqui, dez vezes por segundo."""
+        w, (x, y) = self.win, cursor()
+        if not w.winfo_exists():
+            return
+        inside = 0 <= x - w.winfo_x() < w.winfo_width() and 0 <= y - w.winfo_y() < w.winfo_height()
+        if inside and not self.inside:
+            w.event_generate("<Enter>")
+        self.inside = inside
+        w.after(100, self.look)
 
     def push(self, im):
         raw = io.BytesIO()
