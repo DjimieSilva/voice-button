@@ -61,7 +61,7 @@ On each release, GitHub opens the app on a clean Windows and a clean Mac and use
 
 | | Computer | Time to write about 6 seconds of speech |
 |---|---|---|
-| Windows | GitHub, Windows Server 2025, 2 cores, 8 GB, no graphics card | tiny 0.9 s, base 2.1 s, small 6.1 s |
+| Windows | GitHub, Windows Server 2025, 2 cores, 8 GB, no graphics card | tiny about 1 s, base 2 to 2.5 s, small 6 to 8 s |
 | Mac | GitHub, macOS 15, Apple chip, 5 cores, 14 GB | tiny 0.7 s, base 1.3 s, small 4.4 s |
 
 On Windows the installer and uninstaller are tested too.

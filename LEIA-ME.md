@@ -53,7 +53,7 @@ Em cada versão, o GitHub abre a app num Windows e num Mac limpos e usa-a com ra
 
 | | Computador | Tempo para escrever cerca de 6 segundos de fala |
 |---|---|---|
-| Windows | GitHub, Windows Server 2025, 2 núcleos, 8 GB, sem placa gráfica | tiny 0,9 s, base 2,1 s, small 6,1 s |
+| Windows | GitHub, Windows Server 2025, 2 núcleos, 8 GB, sem placa gráfica | tiny cerca de 1 s, base 2 a 2,5 s, small 6 a 8 s |
 | Mac | GitHub, macOS 15, chip Apple, 5 núcleos, 14 GB | tiny 0,7 s, base 1,3 s, small 4,4 s |
 
 No Windows, o instalador e o desinstalador também são testados.
