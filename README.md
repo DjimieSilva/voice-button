@@ -1,4 +1,3 @@
-<!-- TEXTO PROPOSTO: por rever pelo Jaime antes de o repositório passar a público -->
 # Voice Button
 
 **Português: [LEIA-ME.md](LEIA-ME.md)**
